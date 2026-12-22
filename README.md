@@ -150,7 +150,7 @@ curl -X POST "http://localhost:8000/analyze" \
     {"class": "golden retriever", "confidence": 0.87},
     {"class": "Labrador retriever", "confidence": 0.09}
   ],
-  "gradcam": "data:image/png;base64,...",
+  "gradcam": "data:image/png;base64,...",   // transparent layer to put over the image
   "activations": "data:image/png;base64,..."
 }
 ```
@@ -175,6 +175,7 @@ ExplainMyModel/
 └── explain-my-model-backend/
     ├── main.py                      # FastAPI app: Grad-CAM, activations, model cache
     ├── imagenet-simple-labels.json  # 1000 ImageNet class names
+    ├── test_main.py                 # python test_main.py
     └── requirements.txt
 ```
 

@@ -5,7 +5,7 @@ import torch
 import torch.nn.functional as F
 import torchvision.models as models
 import torchvision.transforms as transforms
-from PIL import Image
+from PIL import Image, ImageOps
 import numpy as np
 import cv2
 import io
@@ -204,14 +204,11 @@ class GradCAM:
         self.backward_handle.remove()
 
 def get_gradcam_heatmap(model, image_tensor, original_image, model_name, layer_id):
-    """Generate Grad-CAM heatmap overlay"""
+    """Generate the Grad-CAM heatmap as a transparent layer, the size of the original image"""
     target_layer = get_target_layer(model, model_name, layer_id)
     
     if target_layer is None:
         return None
-    
-    # Ensure model is in training mode for gradient computation
-    model.train()
     
     # Create a new tensor that requires grad
     input_for_gradcam = image_tensor.clone().detach().requires_grad_(True)
@@ -221,21 +218,21 @@ def get_gradcam_heatmap(model, image_tensor, original_image, model_name, layer_i
     cam = gradcam.generate_cam(input_for_gradcam)
     gradcam.cleanup()
     
-    # Set model back to eval mode
-    model.eval()
-    
-    # Resize CAM to original image size
-    cam_resized = cv2.resize(cam, (original_image.width, original_image.height))
+    # The model only sees the centre square (Resize(256) + CenterCrop(224)), so the
+    # heatmap belongs there and the rest of the layer stays transparent.
+    width, height = original_image.size
+    side = max(1, round(min(width, height) * 224 / 256))
+    left, top = (width - side) // 2, (height - side) // 2
+    cam_resized = cv2.resize(cam, (side, side))
     
     # Convert to heatmap
     heatmap = cv2.applyColorMap(np.uint8(255 * cam_resized), cv2.COLORMAP_JET)
     heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
     
-    # Overlay on original image
-    original_np = np.array(original_image)
-    overlay = cv2.addWeighted(original_np, 0.6, heatmap, 0.4, 0)
+    layer = np.zeros((height, width, 4), dtype=np.uint8)
+    layer[top:top + side, left:left + side] = np.dstack([heatmap, np.full((side, side), 255, np.uint8)])
     
-    return overlay
+    return layer
 
 def get_activation_maps(model, image_tensor, model_name, layer_id):
     """Extract and visualize activation maps"""
@@ -310,7 +307,8 @@ async def analyze_image(
         
         # Read and process image
         image_bytes = await file.read()
-        image = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+        # Phone photos store their rotation in EXIF; browsers apply it, PIL does not.
+        image = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert('RGB')
         
         # Preprocess for model
         input_tensor = transform(image).unsqueeze(0)

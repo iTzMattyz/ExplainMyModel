@@ -325,14 +325,17 @@ export default function ExplainMyModelDashboard() {
                       Grad-CAM Heatmap
                     </h2>
                     <div className="relative rounded-xl overflow-hidden shadow-xl">
+                      <img src={imagePreview} alt="Uploaded" className="w-full h-auto" />
                       <img
                         src={results.gradcam}
                         alt="Grad-CAM"
-                        className="w-full h-auto"
+                        className="absolute inset-0 w-full h-full"
+                        style={{ opacity: heatmapOpacity }}
                       />
                     </div>
                     <p className="text-gray-400 text-xs md:text-sm mt-3 leading-relaxed">
-                      Warmer colors (red/yellow) highlight regions that most influenced the model's top prediction
+                      Warmer colors (red/yellow) highlight regions that most influenced the model's top prediction.
+                      The model only looks at the coloured square.
                     </p>
                   </div>
                 )}
