@@ -1,137 +1,62 @@
-# 🧠 Explain My Model
+# Explain My Model
 
-**Explain My Model** is an interactive web app that visualizes what convolutional neural networks (CNNs) "see" inside images.
-Using **Grad-CAM** (Gradient-weighted Class Activation Mapping) and **feature activation maps**, it provides an intuitive view into how deep learning models make decisions.
+Upload a photo and see which parts of it a neural network used to decide what it
+was looking at.
 
-> **Runs locally — there is no hosted demo.** Inference needs a Python process
-> with PyTorch and ~1 GB of RAM for the model cache, which no free static or
-> serverless host will run. See **Setup Instructions** below to run it on your
-> own machine; it takes two terminals and about five minutes.
+You choose the model and the layer. The app shows the top five predictions, a
+Grad-CAM heatmap over your photo, and what the first 16 channels of that layer
+picked up. You can change how strong the heatmap looks.
 
----
+There is no online demo, because it needs Python, PyTorch and about 1 GB of memory.
+You can run it on your computer in a few minutes.
 
-## 🚀 Features
+## Running it
 
-* **Upload any image** (drag & drop or file selector)
-* **Choose a pretrained model** (e.g. ResNet-50)
-* **Select any convolutional layer** for visualization
-* **View Grad-CAM heatmaps** showing which areas most influence predictions
-* **See feature activations** for deeper insight into learned patterns
-* **Adjust heatmap opacity** for clearer overlays
-* Clean, modern **React + TailwindCSS** interface
-
----
-
-## 🧩 Tech Stack
-
-**Frontend:**
-
-* React (Functional Components + Hooks)
-* TailwindCSS for styling
-* Lucide Icons
-* Fetch API for backend communication
-
-**Backend:**
-
-* FastAPI (Python)
-* PyTorch or TensorFlow for model inference
-* Torchvision pre-trained models (ResNet, VGG, etc.)
-* Grad-CAM implementation
-* CORS enabled for localhost development
-
----
-
-## 🖼️ Example Workflow
-
-1. Start the **backend** server (FastAPI, running on port `8000`).
-2. Run the **frontend** development server with `npm start`.
-3. Upload an image (e.g., a cat or car photo).
-4. Choose the model (`ResNet-50`) and layer (`layer4`).
-5. Click **Analyze Image** to visualize:
-
-   * **Top predictions** (class + confidence)
-   * **Grad-CAM heatmap**
-   * **Feature activations**
-
----
-
-## ⚙️ Setup Instructions
-
-### 1️⃣ Clone the Repository
+You need Node.js and Python 3.10 to 3.12.
 
 ```bash
 git clone https://github.com/iTzMattyz/ExplainMyModel.git
 cd ExplainMyModel
 ```
 
-### 2️⃣ Install Dependencies
-
-For the frontend:
-
-```bash
-cd explain-my-model-frontend
-npm install
-```
-
-For the backend (Python 3.10+):
+Start the backend first, because the page asks it for the list of models:
 
 ```bash
 cd explain-my-model-backend
 pip install -r requirements.txt
-```
-
-### 3️⃣ Configure the Backend URL
-
-The frontend reads its backend address from `REACT_APP_API_URL`, falling back to
-`http://localhost:8000` when unset — so local development needs no config at all.
-For any deployed build, copy the example and point it at your hosted backend:
-
-```bash
-cd explain-my-model-frontend
-cp .env.example .env
-```
-
-Because this is Create React App, the value is baked in at **build time**, not
-read at runtime — rebuild after changing it.
-
-### 4️⃣ Run the App
-
-Two processes, two terminals. **Start the backend first** — the frontend fetches
-the model list on mount and shows an empty dropdown if the API is unreachable.
-
-**Terminal 1 — backend (FastAPI):**
-
-```bash
-cd explain-my-model-backend
 uvicorn main:app --reload --port 8000
 ```
 
-Port `8000` is what `REACT_APP_API_URL` defaults to. The first `/analyze` call
-downloads that model's pretrained weights (~100 MB) into `~/.cache/torch`, so
-expect a pause; later calls reuse the cache.
+To check that it works, open [localhost:8000/models](http://localhost:8000/models).
 
-**Terminal 2 — frontend:**
+Then, in a second terminal, start the frontend:
 
 ```bash
 cd explain-my-model-frontend
+npm install
 npm start
 ```
 
-The app will be available at **[http://localhost:3000](http://localhost:3000)**.
-Sanity-check the backend on its own at
-**[http://localhost:8000/models](http://localhost:8000/models)** — it should
-return the model list as JSON.
+The app is at [localhost:3000](http://localhost:3000).
 
----
+The first time you use a model, its weights are downloaded (about 100 MB for
+ResNet-50), so it takes a while. After that they are kept in `~/.cache/torch`.
 
-## 🧠 API Endpoints (Backend)
+## Models
 
-| Endpoint   | Method | Description                                                                 |
-| ---------- | ------ | --------------------------------------------------------------------------- |
-| `/models`  | GET    | Returns available models and their layers                                   |
-| `/analyze` | POST   | Upload an image, model name, and layer to generate Grad-CAM and activations |
+ResNet-18, 34, 50 and 101, DenseNet-121 and 169, MobileNet V2 and V3 Large, and
+EfficientNet-B0. They are all pretrained on ImageNet, so they only know its 1000
+classes.
 
-**Example request (multipart/form-data):**
+The models only look at the central square of the photo. The heatmap covers that
+part and leaves the rest as it is.
+
+## API
+
+| Endpoint | Method | What it does |
+| --- | --- | --- |
+| `/models` | GET | Lists the models and their layers |
+| `/analyze` | POST | Takes an image, a model and a layer, and returns the results |
 
 ```bash
 curl -X POST "http://localhost:8000/analyze" \
@@ -140,73 +65,32 @@ curl -X POST "http://localhost:8000/analyze" \
   -F "layer=layer4"
 ```
 
----
-
-## 🧪 Example Response
-
 ```json
 {
   "predictions": [
     {"class": "golden retriever", "confidence": 0.87},
     {"class": "Labrador retriever", "confidence": 0.09}
   ],
-  "gradcam": "data:image/png;base64,...",   // transparent layer to put over the image
-  "activations": "data:image/png;base64,..."
+  "gradcam": "data:image/png;base64,...",
+  "activations": "data:image/png;base64,...",
+  "layer": "layer4",
+  "model": "resnet50"
 }
 ```
 
----
+The real response has five predictions. `gradcam` is a transparent image to put on
+top of the photo.
 
-## 🧭 Project Structure
+## Code
 
-```
-ExplainMyModel/
-├── explain-my-model-frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── App.js          # the entire ExplainMyModelDashboard component
-│   │   ├── App.css
-│   │   ├── index.js
-│   │   └── index.css
-│   ├── .env.example
-│   ├── package.json
-│   ├── postcss.config.js
-│   └── tailwind.config.js
-└── explain-my-model-backend/
-    ├── main.py                      # FastAPI app: Grad-CAM, activations, model cache
-    ├── imagenet-simple-labels.json  # 1000 ImageNet class names
-    ├── test_main.py                 # python test_main.py
-    └── requirements.txt
-```
+The backend is a FastAPI app in `explain-my-model-backend/main.py`, with its tests in
+`test_main.py` (run them with `python test_main.py`). The frontend is React and
+Tailwind, and the whole page is in `explain-my-model-frontend/src/App.js`.
 
-The dashboard is a single component in `src/App.js` — there is no `components/`
-directory. Torchvision weights are downloaded on first use and cached under
-`~/.cache/torch/hub/checkpoints`, so they are not vendored in the repo.
+If the backend is not on `localhost:8000`, copy `.env.example` to `.env` in the
+frontend folder and set `REACT_APP_API_URL`. The address is fixed when you build, so
+build again after changing it.
 
----
+## License
 
-## 💡 Future Enhancements
-
-* Add model upload support for custom networks
-* Integrate layer-wise filter visualization
-* Add real-time Grad-CAM overlays
-* Compare multiple models side-by-side
-* Deploy frontend + backend via Docker
-
----
-
-## 🧑‍💻 Author
-
-**Mattia Jorgen Prugnoli**
-AI & Software Engineer passionate about explainable AI, neural visualization, and user-centered design.
-📫 Connect on [GitHub](https://github.com/iTzMattyz) or [LinkedIn](https://www.linkedin.com/in/mattia-jorgen-prugnoli-853169180/)
-
----
-
-## 📜 License
-
-This project is licensed under the **MIT License** — feel free to use and modify it.
-
----
-
-**"The best way to understand a neural network is to *see* what it sees."**
+MIT
